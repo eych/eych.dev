@@ -10,6 +10,7 @@ export const site = {
   links: {
     x: 'https://x.com/eych',
     github: 'https://github.com/eych',
+    humara: 'https://humara.com',
     rss: '/rss.xml',
   },
 } as const

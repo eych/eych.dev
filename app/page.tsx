@@ -20,7 +20,7 @@ export default function HomePage() {
         </p>
       </div>
 
-      <nav aria-label="Links" className="flex items-center justify-center gap-6 font-mono text-xs">
+      <nav aria-label="Links" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono text-xs">
         <a
           href={site.links.x}
           target="_blank"
@@ -36,6 +36,14 @@ export default function HomePage() {
           className="text-ink transition-colors hover:text-accent"
         >
           github.com/eych ↗
+        </a>
+        <a
+          href={site.links.humara}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-ink transition-colors hover:text-accent"
+        >
+          humara.com ↗
         </a>
       </nav>
     </div>
