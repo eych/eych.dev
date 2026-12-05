@@ -16,7 +16,7 @@ const ROWS = 9
 const GAP = 14
 const PADDING_X = 12
 const PADDING_Y = 12
-const BRUSH_RADIUS = 20
+const BRUSH_RADIUS = 28
 
 interface Ripple {
   x: number
@@ -200,13 +200,13 @@ export function EychMark() {
           const baseX = offsetX + c * GAP
           const baseY = PADDING_Y + r * GAP
 
-          // Paint dots smoothly along active drag/swipe segments
+          // Highlight dots under the moving finger and erase old spots quickly behind it
           let painted = paint[idx] ?? 0
           if (!reduced && segments.length > 0) {
             for (const seg of segments) {
               const dist = distToSegment(baseX, baseY, seg.x1, seg.y1, seg.x2, seg.y2)
               if (dist < BRUSH_RADIUS) {
-                const strength = 1 - (dist / BRUSH_RADIUS) * 0.3
+                const strength = 1 - (dist / BRUSH_RADIUS) * 0.4
                 if (strength > painted) {
                   painted = strength
                 }
@@ -214,10 +214,9 @@ export function EychMark() {
             }
           }
 
-          // Hold painted dots while finger/pointer stays down; dissolve smoothly after release
-          if (!isDragging && painted > 0) {
-            painted = reduced ? 0 : painted * 0.92
-            if (painted < 0.015) {
+          if (painted > 0) {
+            painted = reduced ? 0 : painted * 0.78
+            if (painted < 0.02) {
               painted = 0
             } else {
               needsNextFrame = true
@@ -229,11 +228,11 @@ export function EychMark() {
           let y = baseY
 
           let hoverBoost = 0
-          if (!reduced && pointer.active && !isDragging) {
+          if (!reduced && pointer.active) {
             const dx = x - pointer.x
             const dy = y - pointer.y
             const dist = Math.hypot(dx, dy)
-            const radius = 72
+            const radius = 64
             if (dist < radius && dist > 0.01) {
               const force = (1 - dist / radius) ** 2
               x += (dx / dist) * force * 4.5
@@ -256,17 +255,15 @@ export function EychMark() {
             }
           }
 
-          const radius = 1.45 + next * 1.45 + Math.max(hoverBoost * 0.85, painted * 1.35) + rippleBoost * 0.9
+          const accentBoost = Math.max(painted, hoverBoost, rippleBoost)
+          const radius = 1.45 + next * 1.45 + Math.max(hoverBoost * 0.85, painted * 1.1) + rippleBoost * 0.9
 
           ctx.beginPath()
           ctx.arc(x, y, radius, 0, Math.PI * 2)
 
-          if (painted > 0.08) {
+          if (accentBoost > 0.28) {
             ctx.fillStyle = palette.accent
-            ctx.globalAlpha = Math.min(1, 0.3 + painted * 0.7)
-          } else if (hoverBoost > 0.32 || rippleBoost > 0.42) {
-            ctx.fillStyle = palette.accent
-            ctx.globalAlpha = Math.min(1, 0.45 + Math.max(hoverBoost, rippleBoost) * 0.55)
+            ctx.globalAlpha = Math.min(1, 0.35 + accentBoost * 0.65)
           } else if (next > 0.08) {
             ctx.fillStyle = palette.ink
             ctx.globalAlpha = 0.2 + next * 0.8
