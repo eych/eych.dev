@@ -79,6 +79,24 @@ export function EychMark() {
   const modeRef = useRef<Mode>('eych')
 
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({ x: -1000, y: -1000, active: false })
+  const dragRef = useRef<{
+    down: boolean
+    startX: number
+    startY: number
+    lastRippleX: number
+    lastRippleY: number
+    lastRippleAt: number
+    moved: boolean
+  }>({
+    down: false,
+    startX: 0,
+    startY: 0,
+    lastRippleX: 0,
+    lastRippleY: 0,
+    lastRippleAt: 0,
+    moved: false,
+  })
+  const suppressClickRef = useRef(false)
   const ripplesRef = useRef<Ripple[]>([])
   const requestDrawRef = useRef<() => void>(() => undefined)
 
@@ -242,26 +260,99 @@ export function EychMark() {
     }
   }, [])
 
+  function pushRipple(x: number, y: number, now: number) {
+    const next = [...ripplesRef.current.slice(-5), { x, y, startedAt: now }]
+    ripplesRef.current = next
+  }
+
+  function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = event.clientX - rect.left
+    const y = event.clientY - rect.top
+
+    event.currentTarget.setPointerCapture(event.pointerId)
+    pointerRef.current = { x, y, active: true }
+    dragRef.current = {
+      down: true,
+      startX: x,
+      startY: y,
+      lastRippleX: x,
+      lastRippleY: y,
+      lastRippleAt: 0,
+      moved: false,
+    }
+    suppressClickRef.current = false
+    requestDrawRef.current()
+  }
+
   function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
-    pointerRef.current = {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
-      active: true,
+    const x = event.clientX - rect.left
+    const y = event.clientY - rect.top
+    pointerRef.current = { x, y, active: true }
+
+    const drag = dragRef.current
+    if (drag.down) {
+      const now = performance.now()
+      const totalDist = Math.hypot(x - drag.startX, y - drag.startY)
+      const justStartedDrag = !drag.moved && totalDist > 10
+      if (justStartedDrag) {
+        drag.moved = true
+      }
+
+      const stepDist = Math.hypot(x - drag.lastRippleX, y - drag.lastRippleY)
+      if (justStartedDrag || (drag.moved && stepDist >= 34 && now - drag.lastRippleAt >= 110)) {
+        pushRipple(x, y, now)
+        drag.lastRippleX = x
+        drag.lastRippleY = y
+        drag.lastRippleAt = now
+      }
+    }
+
+    requestDrawRef.current()
+  }
+
+  function handlePointerUp(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+
+    if (dragRef.current.moved) {
+      suppressClickRef.current = true
+    }
+    dragRef.current.down = false
+
+    if (event.pointerType !== 'mouse') {
+      pointerRef.current.active = false
     }
     requestDrawRef.current()
   }
 
-  function handlePointerLeave() {
+  function handlePointerCancel(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    dragRef.current.down = false
     pointerRef.current.active = false
     requestDrawRef.current()
   }
 
+  function handlePointerLeave(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!dragRef.current.down && event.pointerType === 'mouse') {
+      pointerRef.current.active = false
+      requestDrawRef.current()
+    }
+  }
+
   function handleClick(event: React.MouseEvent<HTMLButtonElement>) {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false
+      return
+    }
     const rect = event.currentTarget.getBoundingClientRect()
     const x = event.clientX ? event.clientX - rect.left : rect.width / 2
     const y = event.clientY ? event.clientY - rect.top : rect.height / 2
-    ripplesRef.current.push({ x, y, startedAt: performance.now() })
+    pushRipple(x, y, performance.now())
     setMode((prev) => (prev === 'eych' ? 'H' : 'eych'))
     requestDrawRef.current()
   }
@@ -269,11 +360,14 @@ export function EychMark() {
   return (
     <button
       type="button"
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
       onPointerLeave={handlePointerLeave}
       onClick={handleClick}
-      aria-label={`Interactive dot-matrix mark showing ${mode}. Click to toggle between eych and H.`}
-      className="group relative block w-full cursor-pointer overflow-hidden rounded-lg border border-hairline bg-surface-subtle/50 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+      aria-label={`Interactive dot-matrix mark showing ${mode}. Tap to toggle between eych and H, or swipe across to ripple.`}
+      className="group relative block w-full cursor-pointer touch-none overflow-hidden rounded-lg border border-hairline bg-surface-subtle/50 text-left select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
     >
       <canvas ref={canvasRef} className="block h-[136px] w-full" aria-hidden="true" />
       <span className="pointer-events-none absolute right-3 bottom-2 font-mono text-[11px] tracking-tight text-muted/75 transition-colors group-hover:text-muted">
