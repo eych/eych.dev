@@ -38,7 +38,7 @@ function buildPattern(mode: Mode, cols: number): Uint8Array {
     return sum + glyphWidth + (idx > 0 ? letterSpacing : 0)
   }, 0)
 
-  const startCol = Math.max(1, Math.min(2, Math.floor((cols - totalWidth) / 2)))
+  const startCol = Math.max(0, Math.floor((cols - totalWidth) / 2))
   const startRow = 1
 
   let cursorCol = startCol
@@ -141,6 +141,9 @@ export function EychMark() {
 
       let needsNextFrame = pointer.active || ripples.length > 0
 
+      const gridWidth = (cols - 1) * GAP
+      const offsetX = (width - gridWidth) / 2
+
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < cols; c++) {
           const idx = r * cols + c
@@ -152,7 +155,7 @@ export function EychMark() {
             needsNextFrame = true
           }
 
-          let x = PADDING_X + c * GAP
+          let x = offsetX + c * GAP
           let y = PADDING_Y + r * GAP
 
           let hoverBoost = 0
@@ -256,7 +259,7 @@ export function EychMark() {
 
   function handleClick(event: React.MouseEvent<HTMLButtonElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX ? event.clientX - rect.left : rect.width / 4
+    const x = event.clientX ? event.clientX - rect.left : rect.width / 2
     const y = event.clientY ? event.clientY - rect.top : rect.height / 2
     ripplesRef.current.push({ x, y, startedAt: performance.now() })
     setMode((prev) => (prev === 'eych' ? 'H' : 'eych'))

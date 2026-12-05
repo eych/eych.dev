@@ -53,13 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="min-h-screen antialiased">
         <div className="mx-auto flex min-h-screen max-w-[640px] flex-col px-6 py-12 sm:py-16">
-          <main className="flex-1">{children}</main>
-          <footer className="mt-20 flex items-center justify-between border-t border-hairline pt-6 font-mono text-xs text-muted">
-            <span>{site.domain}</span>
-            <a href={site.links.rss} className="transition-colors hover:text-ink">
-              rss
-            </a>
-          </footer>
+          <main className="flex flex-1 flex-col">{children}</main>
         </div>
         <Analytics />
       </body>
