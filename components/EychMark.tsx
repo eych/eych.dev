@@ -16,6 +16,7 @@ const ROWS = 9
 const GAP = 14
 const PADDING_X = 12
 const PADDING_Y = 12
+const BRUSH_RADIUS = 20
 
 interface Ripple {
   x: number
@@ -23,10 +24,28 @@ interface Ripple {
   startedAt: number
 }
 
+interface StrokeSegment {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
 interface Palette {
   ink: string
   idle: string
   accent: string
+}
+
+function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const lenSq = dx * dx + dy * dy
+  if (lenSq === 0) {
+    return Math.hypot(px - x1, py - y1)
+  }
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq))
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 }
 
 function buildPattern(mode: Mode, cols: number): Uint8Array {
@@ -83,20 +102,19 @@ export function EychMark() {
     down: boolean
     startX: number
     startY: number
-    lastRippleX: number
-    lastRippleY: number
-    lastRippleAt: number
+    prevX: number
+    prevY: number
     moved: boolean
   }>({
     down: false,
     startX: 0,
     startY: 0,
-    lastRippleX: 0,
-    lastRippleY: 0,
-    lastRippleAt: 0,
+    prevX: 0,
+    prevY: 0,
     moved: false,
   })
   const suppressClickRef = useRef(false)
+  const pendingSegmentsRef = useRef<StrokeSegment[]>([])
   const ripplesRef = useRef<Ripple[]>([])
   const requestDrawRef = useRef<() => void>(() => undefined)
 
@@ -119,6 +137,7 @@ export function EychMark() {
     let width = 560
     const height = PADDING_Y * 2 + (ROWS - 1) * GAP
     let weights = new Float32Array(cols * ROWS)
+    let paint = new Float32Array(cols * ROWS)
     let target = buildPattern(modeRef.current, cols)
     let rafId = 0
 
@@ -135,6 +154,7 @@ export function EychMark() {
       if (nextCols !== cols) {
         cols = nextCols
         weights = new Float32Array(cols * ROWS)
+        paint = new Float32Array(cols * ROWS)
       }
       target = buildPattern(modeRef.current, cols)
       if (reducedMotionQuery.matches) {
@@ -154,10 +174,14 @@ export function EychMark() {
 
       const reduced = reducedMotionQuery.matches
       const pointer = pointerRef.current
+      const isDragging = dragRef.current.down
+      const segments = pendingSegmentsRef.current
+      pendingSegmentsRef.current = []
+
       const ripples = ripplesRef.current.filter((ripple) => now - ripple.startedAt < 850)
       ripplesRef.current = ripples
 
-      let needsNextFrame = pointer.active || ripples.length > 0
+      let needsNextFrame = pointer.active || isDragging || ripples.length > 0
 
       const gridWidth = (cols - 1) * GAP
       const offsetX = (width - gridWidth) / 2
@@ -173,11 +197,39 @@ export function EychMark() {
             needsNextFrame = true
           }
 
-          let x = offsetX + c * GAP
-          let y = PADDING_Y + r * GAP
+          const baseX = offsetX + c * GAP
+          const baseY = PADDING_Y + r * GAP
+
+          // Paint dots smoothly along active drag/swipe segments
+          let painted = paint[idx] ?? 0
+          if (!reduced && segments.length > 0) {
+            for (const seg of segments) {
+              const dist = distToSegment(baseX, baseY, seg.x1, seg.y1, seg.x2, seg.y2)
+              if (dist < BRUSH_RADIUS) {
+                const strength = 1 - (dist / BRUSH_RADIUS) * 0.3
+                if (strength > painted) {
+                  painted = strength
+                }
+              }
+            }
+          }
+
+          // Hold painted dots while finger/pointer stays down; dissolve smoothly after release
+          if (!isDragging && painted > 0) {
+            painted = reduced ? 0 : painted * 0.92
+            if (painted < 0.015) {
+              painted = 0
+            } else {
+              needsNextFrame = true
+            }
+          }
+          paint[idx] = painted
+
+          let x = baseX
+          let y = baseY
 
           let hoverBoost = 0
-          if (!reduced && pointer.active) {
+          if (!reduced && pointer.active && !isDragging) {
             const dx = x - pointer.x
             const dy = y - pointer.y
             const dist = Math.hypot(dx, dy)
@@ -204,12 +256,15 @@ export function EychMark() {
             }
           }
 
-          const radius = 1.45 + next * 1.45 + hoverBoost * 0.85 + rippleBoost * 0.9
+          const radius = 1.45 + next * 1.45 + Math.max(hoverBoost * 0.85, painted * 1.35) + rippleBoost * 0.9
 
           ctx.beginPath()
           ctx.arc(x, y, radius, 0, Math.PI * 2)
 
-          if (hoverBoost > 0.32 || rippleBoost > 0.42) {
+          if (painted > 0.08) {
+            ctx.fillStyle = palette.accent
+            ctx.globalAlpha = Math.min(1, 0.3 + painted * 0.7)
+          } else if (hoverBoost > 0.32 || rippleBoost > 0.42) {
             ctx.fillStyle = palette.accent
             ctx.globalAlpha = Math.min(1, 0.45 + Math.max(hoverBoost, rippleBoost) * 0.55)
           } else if (next > 0.08) {
@@ -261,8 +316,7 @@ export function EychMark() {
   }, [])
 
   function pushRipple(x: number, y: number, now: number) {
-    const next = [...ripplesRef.current.slice(-5), { x, y, startedAt: now }]
-    ripplesRef.current = next
+    ripplesRef.current = [...ripplesRef.current.slice(-5), { x, y, startedAt: now }]
   }
 
   function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>) {
@@ -276,9 +330,8 @@ export function EychMark() {
       down: true,
       startX: x,
       startY: y,
-      lastRippleX: x,
-      lastRippleY: y,
-      lastRippleAt: 0,
+      prevX: x,
+      prevY: y,
       moved: false,
     }
     suppressClickRef.current = false
@@ -293,20 +346,22 @@ export function EychMark() {
 
     const drag = dragRef.current
     if (drag.down) {
-      const now = performance.now()
+      const wasMoved = drag.moved
       const totalDist = Math.hypot(x - drag.startX, y - drag.startY)
-      const justStartedDrag = !drag.moved && totalDist > 10
-      if (justStartedDrag) {
+      if (totalDist > 8) {
         drag.moved = true
       }
 
-      const stepDist = Math.hypot(x - drag.lastRippleX, y - drag.lastRippleY)
-      if (justStartedDrag || (drag.moved && stepDist >= 34 && now - drag.lastRippleAt >= 110)) {
-        pushRipple(x, y, now)
-        drag.lastRippleX = x
-        drag.lastRippleY = y
-        drag.lastRippleAt = now
+      if (drag.moved) {
+        pendingSegmentsRef.current.push({
+          x1: wasMoved ? drag.prevX : drag.startX,
+          y1: wasMoved ? drag.prevY : drag.startY,
+          x2: x,
+          y2: y,
+        })
       }
+      drag.prevX = x
+      drag.prevY = y
     }
 
     requestDrawRef.current()
@@ -317,8 +372,13 @@ export function EychMark() {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
 
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = event.clientX - rect.left
+    const y = event.clientY - rect.top
+
     if (dragRef.current.moved) {
       suppressClickRef.current = true
+      pushRipple(x, y, performance.now())
     }
     dragRef.current.down = false
 
@@ -366,7 +426,7 @@ export function EychMark() {
       onPointerCancel={handlePointerCancel}
       onPointerLeave={handlePointerLeave}
       onClick={handleClick}
-      aria-label={`Interactive dot-matrix mark showing ${mode}. Tap to toggle between eych and H, or swipe across to ripple.`}
+      aria-label={`Interactive dot-matrix mark showing ${mode}. Tap to toggle between eych and H, or drag to paint dots.`}
       className="group relative block w-full cursor-pointer touch-none overflow-hidden rounded-lg border border-hairline bg-surface-subtle/50 text-left select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
     >
       <canvas ref={canvasRef} className="block h-[136px] w-full" aria-hidden="true" />
