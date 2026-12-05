@@ -51,8 +51,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body className="min-h-screen antialiased">
-        <div className="mx-auto flex min-h-screen max-w-[640px] flex-col px-6 py-12 sm:py-16">
+      <body className="min-h-dvh antialiased">
+        <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col px-6 py-8 sm:py-16">
           <main className="flex flex-1 flex-col">{children}</main>
         </div>
         <Analytics />
