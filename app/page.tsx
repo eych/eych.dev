@@ -22,18 +22,6 @@ export default function HomePage() {
             Software architect and builder. I design and ship software products end to end — currently focused on
             AI-native software engineering and practical multi-agent delivery systems.
           </p>
-          <p className="text-[15px] leading-relaxed text-muted">
-            Shorter notes and takes live on{' '}
-            <a
-              href={site.links.x}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-ink underline decoration-hairline underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
-            >
-              X
-            </a>
-            ; longer technical write-ups go here.
-          </p>
         </div>
 
         <nav aria-label="Links" className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs">
