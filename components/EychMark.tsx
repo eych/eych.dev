@@ -16,7 +16,7 @@ const ROWS = 9
 const GAP = 14
 const PADDING_X = 12
 const PADDING_Y = 12
-const BRUSH_RADIUS = 28
+const BRUSH_RADIUS = 56
 
 interface Ripple {
   x: number
@@ -200,13 +200,13 @@ export function EychMark() {
           const baseX = offsetX + c * GAP
           const baseY = PADDING_Y + r * GAP
 
-          // Highlight dots under the moving finger and erase old spots quickly behind it
+          // Highlight dots around the moving finger and erase old spots quickly behind it
           let painted = paint[idx] ?? 0
           if (!reduced && segments.length > 0) {
             for (const seg of segments) {
               const dist = distToSegment(baseX, baseY, seg.x1, seg.y1, seg.x2, seg.y2)
               if (dist < BRUSH_RADIUS) {
-                const strength = 1 - (dist / BRUSH_RADIUS) * 0.4
+                const strength = 1 - (dist / BRUSH_RADIUS) * 0.65
                 if (strength > painted) {
                   painted = strength
                 }
@@ -232,11 +232,12 @@ export function EychMark() {
             const dx = x - pointer.x
             const dy = y - pointer.y
             const dist = Math.hypot(dx, dy)
-            const radius = 64
+            const radius = isDragging ? 92 : 72
             if (dist < radius && dist > 0.01) {
-              const force = (1 - dist / radius) ** 2
-              x += (dx / dist) * force * 4.5
-              y += (dy / dist) * force * 4.5
+              const linear = 1 - dist / radius
+              const force = isDragging ? linear ** 1.35 : linear ** 2
+              x += (dx / dist) * force * (isDragging ? 5.5 : 4.5)
+              y += (dy / dist) * force * (isDragging ? 5.5 : 4.5)
               hoverBoost = force
             }
           }
