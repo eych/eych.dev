@@ -1,0 +1,36 @@
+---
+title: 'Starter draft: how posts work on eych.dev'
+date: '2026-12-05'
+summary: 'A local-only draft showing typography, code highlighting, and callouts. Hidden from production builds.'
+draft: true
+---
+
+This file lives in `content/posts/hello-eych-dev.mdx` with `draft: true`, so it appears locally during `pnpm dev` and
+stays out of production builds (`pnpm build`) until you remove the flag or replace it with your first real article.
+
+## How publishing works
+
+1. Create a new `.mdx` file in `content/posts/` with `title`, `date` (`YYYY-MM-DD`), and `summary`.
+2. Preview locally with `pnpm dev` (or open a branch PR for a Vercel preview link).
+3. Remove `draft: true` and push to `main` — Vercel builds statically, updates `/rss.xml`, and generates an Open Graph
+   card for X automatically.
+
+<Callout title="MDX escape hatch">
+  Plain Markdown works out of the box, and whenever a technical write-up needs a custom React diagram or interactive
+  demo, you can import or register a component directly in MDX.
+</Callout>
+
+## Code blocks
+
+Syntax highlighting runs at build time with Shiki (dual light/dark themes) and includes a copy button:
+
+```ts
+export interface DeliveryStep {
+  stage: 'scope' | 'implement' | 'review' | 'qa'
+  owner: string
+}
+
+export function describePipeline(steps: DeliveryStep[]): string {
+  return steps.map((step) => `${step.stage}:${step.owner}`).join(' -> ')
+}
+```
