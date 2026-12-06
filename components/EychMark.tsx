@@ -5,18 +5,21 @@ import { useEffect, useRef, useState } from 'react'
 type Mode = 'eych' | 'H'
 
 const GLYPHS: Record<string, readonly string[]> = {
-  e: ['.....', '..###', '.#..#', '.####', '.#...', '..###', '.....'],
-  y: ['.....', '.#..#', '.#..#', '..###', '....#', '..##.', '.....'],
-  c: ['.....', '..###', '.#...', '.#...', '.#...', '..###', '.....'],
-  h: ['.#...', '.#...', '.###.', '.#..#', '.#..#', '.#..#', '.....'],
+  e: ['....', '....', '.##.', '#..#', '####', '#...', '.###', '....', '....'],
+  y: ['....', '....', '#..#', '#..#', '#..#', '#..#', '.###', '...#', '.##.'],
+  c: ['....', '....', '.###', '#...', '#...', '#...', '.###', '....', '....'],
+  h: ['#...', '#...', '###.', '#..#', '#..#', '#..#', '#..#', '....', '....'],
   H: ['##..##', '##..##', '##..##', '######', '##..##', '##..##', '##..##'],
 }
 
-const ROWS = 9
-const GAP = 14
+const ROWS = 11
+const GAP = 12
 const PADDING_X = 12
 const PADDING_Y = 12
 const BRUSH_RADIUS = 56
+const INTRO_SWEEP_MS = 400
+const INTRO_GLINT_MS = 220
+const INTRO_TOTAL_MS = INTRO_SWEEP_MS + INTRO_GLINT_MS
 
 interface Ripple {
   x: number
@@ -51,14 +54,15 @@ function distToSegment(px: number, py: number, x1: number, y1: number, x2: numbe
 function buildPattern(mode: Mode, cols: number): Uint8Array {
   const grid = new Uint8Array(cols * ROWS)
   const chars = mode === 'eych' ? ['e', 'y', 'c', 'h'] : ['H']
-  const letterSpacing = 1
+  const letterSpacing = 2
   const totalWidth = chars.reduce((sum, ch, idx) => {
     const glyphWidth = GLYPHS[ch]?.[0]?.length ?? 0
     return sum + glyphWidth + (idx > 0 ? letterSpacing : 0)
   }, 0)
+  const glyphHeight = GLYPHS[chars[0] ?? '']?.length ?? 0
 
   const startCol = Math.max(0, Math.floor((cols - totalWidth) / 2))
-  const startRow = 1
+  const startRow = Math.max(0, Math.floor((ROWS - glyphHeight) / 2))
 
   let cursorCol = startCol
   for (const ch of chars) {
@@ -81,6 +85,20 @@ function buildPattern(mode: Mode, cols: number): Uint8Array {
   }
 
   return grid
+}
+
+function getActiveColRange(grid: Uint8Array, cols: number): { minCol: number; maxCol: number } {
+  let minCol = cols - 1
+  let maxCol = 0
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (grid[r * cols + c] === 1) {
+        if (c < minCol) minCol = c
+        if (c > maxCol) maxCol = c
+      }
+    }
+  }
+  return minCol <= maxCol ? { minCol, maxCol } : { minCol: 0, maxCol: Math.max(0, cols - 1) }
 }
 
 function readPalette(): Palette {
@@ -116,9 +134,13 @@ export function EychMark() {
   const suppressClickRef = useRef(false)
   const pendingSegmentsRef = useRef<StrokeSegment[]>([])
   const ripplesRef = useRef<Ripple[]>([])
+  const introDoneRef = useRef(false)
   const requestDrawRef = useRef<() => void>(() => undefined)
 
   useEffect(() => {
+    if (mode !== modeRef.current) {
+      introDoneRef.current = true
+    }
     modeRef.current = mode
     requestDrawRef.current()
   }, [mode])
@@ -131,6 +153,9 @@ export function EychMark() {
 
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+    introDoneRef.current = reducedMotionQuery.matches
+    let introStartedAt: number | null = null
 
     let palette = readPalette()
     let cols = 40
@@ -157,7 +182,7 @@ export function EychMark() {
         paint = new Float32Array(cols * ROWS)
       }
       target = buildPattern(modeRef.current, cols)
-      if (reducedMotionQuery.matches) {
+      if (reducedMotionQuery.matches || introDoneRef.current) {
         for (let i = 0; i < target.length; i++) {
           weights[i] = target[i] ?? 0
         }
@@ -173,6 +198,27 @@ export function EychMark() {
       ctx.clearRect(0, 0, width, height)
 
       const reduced = reducedMotionQuery.matches
+      if (reduced) {
+        introDoneRef.current = true
+      }
+
+      let introElapsed = -1
+      let introMinCol = 0
+      let introSpan = 1
+      if (!introDoneRef.current) {
+        introStartedAt ??= now
+        introElapsed = now - introStartedAt
+        if (introElapsed >= INTRO_TOTAL_MS) {
+          introDoneRef.current = true
+          introElapsed = -1
+        } else {
+          const range = getActiveColRange(target, cols)
+          introMinCol = range.minCol
+          introSpan = Math.max(1, range.maxCol - range.minCol)
+        }
+      }
+      const introActive = introElapsed >= 0
+
       const pointer = pointerRef.current
       const isDragging = dragRef.current.down
       const segments = pendingSegmentsRef.current
@@ -181,7 +227,7 @@ export function EychMark() {
       const ripples = ripplesRef.current.filter((ripple) => now - ripple.startedAt < 850)
       ripplesRef.current = ripples
 
-      let needsNextFrame = pointer.active || isDragging || ripples.length > 0
+      let needsNextFrame = pointer.active || isDragging || ripples.length > 0 || introActive
 
       const gridWidth = (cols - 1) * GAP
       const offsetX = (width - gridWidth) / 2
@@ -189,9 +235,25 @@ export function EychMark() {
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < cols; c++) {
           const idx = r * cols + c
-          const goal = target[idx] ?? 0
+          const rawGoal = target[idx] ?? 0
+          let goal = rawGoal
+          let introBoost = 0
+
+          if (introActive && rawGoal === 1) {
+            const colProgress = Math.max(0, Math.min(1, (c - introMinCol) / introSpan))
+            const rowProgress = r / (ROWS - 1)
+            const dotDelay = (colProgress * 0.94 + rowProgress * 0.06) * INTRO_SWEEP_MS
+            const dotAge = introElapsed - dotDelay
+            if (dotAge < 0) {
+              goal = 0
+            } else if (dotAge < INTRO_GLINT_MS) {
+              const p = dotAge / INTRO_GLINT_MS
+              introBoost = (1 - p) ** 1.6 * 0.72
+            }
+          }
+
           const current = weights[idx] ?? 0
-          const next = reduced ? goal : current + (goal - current) * 0.16
+          const next = reduced ? goal : current + (goal - current) * (introActive ? 0.24 : 0.16)
           weights[idx] = next
           if (!reduced && Math.abs(goal - next) > 0.008) {
             needsNextFrame = true
@@ -256,8 +318,9 @@ export function EychMark() {
             }
           }
 
-          const accentBoost = Math.max(painted, hoverBoost, rippleBoost)
-          const radius = 1.45 + next * 1.45 + Math.max(hoverBoost * 0.85, painted * 1.1) + rippleBoost * 0.9
+          const accentBoost = Math.max(painted, hoverBoost, rippleBoost, introBoost)
+          const radius =
+            1.25 + next * 1.35 + Math.max(hoverBoost * 0.75, painted * 1.0) + rippleBoost * 0.8 + introBoost * 0.55
 
           ctx.beginPath()
           ctx.arc(x, y, radius, 0, Math.PI * 2)
@@ -416,21 +479,23 @@ export function EychMark() {
   }
 
   return (
-    <button
-      type="button"
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onPointerLeave={handlePointerLeave}
-      onClick={handleClick}
-      aria-label={`Interactive dot-matrix mark showing ${mode}. Tap to toggle between eych and H, or drag to paint dots.`}
-      className="group relative block w-full cursor-pointer touch-none overflow-hidden rounded-lg border border-hairline bg-surface-subtle/50 text-left select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-    >
-      <canvas ref={canvasRef} className="block h-[136px] w-full" aria-hidden="true" />
-      <span className="pointer-events-none absolute right-3 bottom-2 font-mono text-[11px] tracking-tight text-muted/75 transition-colors group-hover:text-muted">
+    <div className="w-full">
+      <button
+        type="button"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onPointerLeave={handlePointerLeave}
+        onClick={handleClick}
+        aria-label={`Interactive dot-matrix mark showing ${mode}. Tap to toggle between eych and H, or drag to paint dots.`}
+        className="peer block w-full cursor-pointer touch-none overflow-hidden rounded-lg border border-hairline bg-surface-subtle/50 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+      >
+        <canvas ref={canvasRef} className="block h-[144px] w-full" aria-hidden="true" />
+      </button>
+      <p className="mt-2 text-center font-mono text-[11px] tracking-tight text-muted/75 transition-colors peer-hover:text-muted">
         {mode === 'eych' ? 'eych · /eɪtʃ/' : 'H · /eɪtʃ/'}
-      </span>
-    </button>
+      </p>
+    </div>
   )
 }
