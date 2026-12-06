@@ -5,8 +5,7 @@ export const site = {
   url: 'https://eych.dev',
   title: 'Sergey Smirnov — eych.dev',
   description:
-    'Software architect and builder in Brighton, UK. Notes and technical write-ups on building products end to end and AI-native software engineering.',
-  location: 'Brighton, UK',
+    'Software architect and builder. Notes and technical write-ups on building products end to end and AI-native software engineering.',
   links: {
     x: 'https://x.com/eych',
     github: 'https://github.com/eych',

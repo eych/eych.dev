@@ -493,7 +493,7 @@ export function EychMark() {
       >
         <canvas ref={canvasRef} className="block h-[144px] w-full" aria-hidden="true" />
       </button>
-      <p className="mt-2 text-center font-mono text-[11px] tracking-tight text-muted/75 transition-colors peer-hover:text-muted">
+      <p className="mt-2 text-center font-mono text-xs tracking-tight text-muted transition-colors peer-hover:text-ink">
         {mode === 'eych' ? 'eych · /eɪtʃ/' : 'H · /eɪtʃ/'}
       </p>
     </div>
