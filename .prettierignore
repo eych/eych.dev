@@ -2,5 +2,3 @@
 node_modules
 pnpm-lock.yaml
 out
-# Next.js rewrites its managed blocks in AGENTS.md verbatim, so reformatting them only creates churn
-AGENTS.md
