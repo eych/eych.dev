@@ -5,3 +5,7 @@ out/
 .env*.local
 tsconfig.tsbuildinfo
 .DS_Store
+.vercel
+.env*
+next-env.d.ts
+.playwright-cli/

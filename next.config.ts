@@ -7,7 +7,12 @@ const localNetworkOrigins = Object.values(networkInterfaces())
   .map((iface) => iface.address)
 
 const nextConfig: NextConfig = {
+  // Both off so `next dev` leaves AGENTS.md alone; the docs pointer there is hand-written.
+  agentRules: false,
   allowedDevOrigins: localNetworkOrigins,
+  experimental: {
+    agentUpgrade: false,
+  },
   images: {
     unoptimized: true,
   },

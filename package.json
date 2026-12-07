@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run test",
     "deploy": "pnpm run deploy:prod",
     "deploy:link": "pnpm dlx vercel link",
     "deploy:list": "pnpm dlx vercel list eych-dev",
@@ -14,10 +14,12 @@
     "deploy:project": "pnpm dlx vercel project ls",
     "dev": "next dev",
     "format": "prettier --write .",
-    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "prepare": "husky || true",
     "start": "next start",
     "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "typegen": "next typegen"
   },
   "dependencies": {
@@ -46,6 +48,9 @@
     "@vitest/eslint-plugin": "^1.6.28",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
     "prettier": "^3.10.1",
     "prettier-plugin-packagejson": "^3.1.0",
     "prettier-plugin-tailwindcss": "^0.8.1",

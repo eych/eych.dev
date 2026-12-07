@@ -22,3 +22,13 @@ Run before finishing changes:
 pnpm check
 pnpm build
 ```
+
+`pnpm check` runs the Prettier check, `next typegen` plus `tsc`, ESLint (warnings fail) and Vitest. The husky `pre-push`
+hook (`.husky/pre-push`, installed by `pnpm install`) runs both commands before every push; there is no CI.
+
+## Next.js
+
+The installed Next.js has breaking changes — APIs, conventions and file structure may differ from your training data.
+Read the relevant guide in `node_modules/next/dist/docs/` before writing any Next.js code, and heed deprecation notices.
+
+`next dev` does not manage this file: `agentRules` and `experimental.agentUpgrade` are both `false` in `next.config.ts`.

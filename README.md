@@ -35,12 +35,14 @@ draft: true
 Write in standard Markdown (or use `<Callout>` and React components where helpful).
 ```
 
-2. Preview locally (`pnpm dev`), remove `draft: true` when ready, run `pnpm check && pnpm build`, and push to `main`.
+2. Preview locally (`pnpm dev`), remove `draft: true` when ready, and push to `main`. The `pre-push` hook runs
+   `pnpm check && pnpm build` first.
 
 ## Commands
 
 - `pnpm dev` — local dev server
-- `pnpm check` — typecheck, ESLint, and Vitest unit tests
+- `pnpm check` — Prettier check, typecheck, ESLint, and Vitest unit tests; also run with `pnpm build` by the husky
+  `pre-push` hook
 - `pnpm build` — static production build
 - `pnpm format` — Prettier
 - `pnpm deploy:preview` / `pnpm deploy:prod` — manual Vercel deploys via CLI
