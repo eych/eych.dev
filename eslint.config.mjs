@@ -2,6 +2,7 @@ import js from '@eslint/js'
 import nextPlugin from '@next/eslint-plugin-next'
 import vitest from '@vitest/eslint-plugin'
 import eslintConfigPrettier from 'eslint-config-prettier'
+import reactHooks from 'eslint-plugin-react-hooks'
 import typescriptEslint from 'typescript-eslint'
 
 export default [
@@ -15,6 +16,7 @@ export default [
       },
     },
   },
+  reactHooks.configs.flat.recommended,
   {
     plugins: {
       '@next/next': nextPlugin,
@@ -26,17 +28,12 @@ export default [
     },
   },
   {
-    ignores: [
-      '**/node_modules/**',
-      '**/.pnpm-store/**',
-      '**/.next/**',
-      '**/out/**',
-      '**/public/**',
-      '**/*.mjs',
-      '**/*.cjs',
-      '**/*.js',
-      'next-env.d.ts',
-    ],
+    ignores: ['**/node_modules/**', '**/.pnpm-store/**', '**/.next/**', '**/out/**', '**/public/**', 'next-env.d.ts'],
+  },
+  {
+    // Config files are outside the TypeScript project, so lint them without type information.
+    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
+    ...typescriptEslint.configs.disableTypeChecked,
   },
   {
     files: ['**/*.test.ts', '**/*.test.tsx'],
